@@ -5,7 +5,12 @@ on:
     # Каждые 10 минут. GitHub может задержать запуск на 5-15 минут под нагрузкой —
     # это нормально. Минимальный допустимый интервал — 5 минут.
     - cron: "*/10 * * * *"
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      initial_send:
+        description: "Сколько последних статей отправить при первом запуске (тест)"
+        default: "0"
+        required: false
 
 # Два запуска одновременно не нужны: они бы подрались за state.json.
 concurrency:
@@ -34,6 +39,7 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          INITIAL_SEND: ${{ github.event.inputs.initial_send || '0' }}
         run: python bot.py
 
       - name: Save dedupe state
