@@ -1,0 +1,47 @@
+name: soompi-telegram
+
+on:
+  schedule:
+    # Каждые 10 минут. GitHub может задержать запуск на 5-15 минут под нагрузкой —
+    # это нормально. Минимальный допустимый интервал — 5 минут.
+    - cron: "*/10 * * * *"
+  workflow_dispatch: {}
+
+# Два запуска одновременно не нужны: они бы подрались за state.json.
+concurrency:
+  group: soompi-telegram
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Check Soompi and post to Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python bot.py
+
+      - name: Save dedupe state
+        run: |
+          if [[ -n "$(git status --porcelain state.json)" ]]; then
+            git config user.name "soompi-bot"
+            git config user.email "soompi-bot@users.noreply.github.com"
+            git add state.json
+            git commit -m "state: update [skip ci]"
+            git push || { git pull --rebase && git push; }
+          fi
